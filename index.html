@@ -1527,39 +1527,49 @@
   @media (max-width: 640px) {
     html { scroll-behavior: auto; }
     .wrap {
-      padding-left: calc(56px + env(safe-area-inset-left, 0px));
-      padding-right: max(14px, env(safe-area-inset-right, 0px));
+      /* Equal protected gutters keep content centered independently of the fixed rail. */
+      --page-gutter: max(calc(52px + env(safe-area-inset-left, 0px)), calc(52px + env(safe-area-inset-right, 0px)));
+      padding-inline: var(--page-gutter);
     }
     .topnav-inner {
-      padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
-      padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+      --nav-gutter: max(1.25rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+      padding-inline: var(--nav-gutter);
+      justify-content: center;
+      text-align: center;
     }
     .side-nav {
       position: fixed; z-index: 15;
       top: 50%; transform: translateY(-50%);
       left: calc(4px + env(safe-area-inset-left, 0px));
       max-height: calc(100dvh - 130px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      width: 48px; display: flex; flex-direction: column; align-items: center;
-      gap: 9px; padding: 2px; overflow-y: auto;
+      width: 44px; display: flex; flex-direction: column; align-items: center;
+      gap: 4px; padding: 0; overflow-y: auto;
       scrollbar-width: thin;
     }
     .side-nav a {
       flex: 0 0 auto; width: 44px; height: 44px; min-height: 44px;
-      display: grid; place-items: center;
+      position: relative; display: grid; place-items: center;
       color: var(--yellow); text-decoration: none; border-radius: 50%;
-      border: 1px solid var(--border); background: var(--bg-alt);
+    }
+    /* Visible 34px disk within an accessible 44px touch target. */
+    .side-nav a::before {
+      content: ""; position: absolute; inset: 5px;
+      border: 1px solid var(--border); border-radius: 50%; background: var(--bg-alt);
+      pointer-events: none;
       transition: background 0.18s ease, border-color 0.18s ease;
     }
-    .side-nav svg { width: 22px; height: 22px; }
-    .side-nav a[aria-current="location"] {
-      color: var(--yellow); border-color: var(--yellow);
+    .side-nav svg { position: relative; width: 18px; height: 18px; }
+    .side-nav a[aria-current="location"]::before {
+      border-color: var(--yellow);
       background: #30291a; box-shadow: inset 0 0 0 1px rgba(240,195,61,.18);
     }
-    .side-nav a:hover { border-color: var(--yellow-dim); }
-    .side-nav a:focus-visible { outline-offset: -3px; }
-    header.hero { gap: 1.45rem; }
+    .side-nav a:hover::before { border-color: var(--yellow-dim); }
+    .side-nav a:focus-visible { outline-offset: -2px; }
+    header.hero { gap: 1.25rem; }
     .hero-text { flex-basis: auto; }
-    .hero-works { margin-top: 1.15rem; }
+    .role-row { margin-bottom: 1.1rem; }
+    .tagline { font-size: 1rem; line-height: 1.55; }
+    .hero-works { margin-top: 1.05rem; }
     .showreel-launch { gap: 0.22rem; padding: 0.5rem; }
     .showreel-play { width: clamp(36px, 10vw, 52px); }
     .stats-row { gap: 0.8rem; }
@@ -1569,17 +1579,21 @@
     .portfolio-cta .btn-primary, .vcard-btn { max-width: 100%; white-space: normal; }
   }
   @media (max-width: 360px) {
-    header.hero { padding-top: 1.65rem; padding-bottom: 2rem; gap: 1.15rem; }
+    header.hero { padding-top: 1.25rem; padding-bottom: 2rem; gap: 0.9rem; }
     .portrait { width: 160px; }
+    .eyebrow { margin-bottom: 0.7rem; }
     h1.name { font-size: 1.82rem; }
-    .tagline { font-size: 0.96rem; line-height: 1.52; }
+    .role-chip { font-size: 0.75rem; padding: 0.28rem 0.55rem; }
+    .role-row { margin-bottom: 1rem; }
+    .tagline { font-size: 0.95rem; line-height: 1.5; }
+    .hero-works { padding: 0.72rem 1.05rem; }
     .contact-card, .faq-question { overflow-wrap: anywhere; min-width: 0; }
     .testimonial-card { padding: 0.95rem; }
     .video-embed { aspect-ratio: 16 / 10; }
   }
   @media (prefers-reduced-motion: reduce) {
     .bg-video-container { display: none; }
-    .showreel-launch, .side-nav a { transition: none; }
+    .showreel-launch, .side-nav a::before { transition: none; }
     .clients-track { flex: 1 1 auto; min-width: 0; max-width: 100%; }
     .clients-strip span { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
   }
