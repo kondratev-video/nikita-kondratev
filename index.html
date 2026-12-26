@@ -11,14 +11,17 @@
 <meta property="og:site_name" content="Никита Кондратьев">
 <meta property="og:title" content="Никита Кондратьев — видеооператор и видеограф в Москве">
 <meta property="og:description" content="Профессиональная видеосъёмка: корпоративы, свадьбы, reels. Более 15 лет опыта, 600+ проектов. Работал с ЦSKÁ, Сбербанк, Роснефть.">
-<meta property="og:image" content="https://kondratev-video.github.io/nikita-kondratev/og-image.jpg">
+<meta property="og:image" content="https://kondratev-video.github.io/nikita-kondratev/og-image-v2.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Никита Кондратьев — видеограф и видеооператор, портфолио">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://kondratev-video.github.io/nikita-kondratev/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Никита Кондратьев — видеооператор и видеограф в Москве">
 <meta name="twitter:description" content="Профессиональная видеосъёмка: корпоративы, свадьбы, reels. Более 15 лет опыта, 600+ проектов.">
-<meta name="twitter:image" content="https://kondratev-video.github.io/nikita-kondratev/og-image.jpg">
+<meta name="twitter:image" content="https://kondratev-video.github.io/nikita-kondratev/og-image-v2.jpg">
+<meta name="twitter:image:alt" content="Никита Кондратьев — видеограф и видеооператор, портфолио">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
@@ -1472,6 +1475,9 @@
     opacity: 0.15;
     filter: grayscale(0.3);
   }
+
+  /* Mobile encodes use half the source pixel width; keep original 1920px framing. */
+  .bg-video.is-mobile-source { width: 1920px; }
 
   /* ---------- Mobile ---------- */
 
@@ -2978,6 +2984,9 @@
     var video = document.getElementById('bgVideo');
     if (!video) return;
     var videos = ['bg-video1.mp4', 'bg-video2.mp4', 'bg-video3.mp4'];
+    var mobileVideos = ['bg-video1.mobile.mp4', 'bg-video2.mobile.mp4', 'bg-video3.mobile.mp4'];
+    var mobileViewport = window.matchMedia('(max-width: 767px)');
+    var useOriginal = false;
     var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     var currentIndex = 0;
     var timer = 0;
@@ -2987,7 +2996,9 @@
     function playCurrent() {
       if (motion.matches || document.hidden) return;
       if (!started) {
-        video.src = videos[currentIndex];
+        var isMobileSource = mobileViewport.matches && !useOriginal;
+        video.classList.toggle('is-mobile-source', isMobileSource);
+        video.src = isMobileSource ? mobileVideos[currentIndex] : videos[currentIndex];
         started = true;
       }
       video.play().then(function () { video.style.opacity = '0.15'; }).catch(function () {});
@@ -3007,6 +3018,7 @@
       timer = window.setTimeout(function () {
         if (motion.matches || document.hidden) return;
         currentIndex = (currentIndex + 1) % videos.length;
+        useOriginal = false;
         started = false;
         playCurrent();
       }, 500);
@@ -3016,6 +3028,14 @@
       if ('requestIdleCallback' in window) window.requestIdleCallback(playCurrent, { timeout: 1600 });
       else window.setTimeout(playCurrent, 250);
     }
+    // Keep originals as a compatibility fallback; never fetch both versions eagerly.
+    video.addEventListener('error', function () {
+      if (started && !useOriginal && video.getAttribute('src') === mobileVideos[currentIndex]) {
+        useOriginal = true;
+        started = false;
+        playCurrent();
+      }
+    });
     video.addEventListener('ended', switchVideo);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) stopCurrent(); else if (video.ended) switchVideo(); else schedulePlayback();
