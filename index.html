@@ -1556,14 +1556,25 @@
       content: ""; position: absolute; inset: 5px;
       border: 1px solid var(--border); border-radius: 50%; background: var(--bg-alt);
       pointer-events: none;
-      transition: background 0.18s ease, border-color 0.18s ease;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     .side-nav svg { position: relative; width: 18px; height: 18px; }
+    /* Keep the touch target and the centered layout fixed while active state changes. */
+    .side-nav a::after {
+      content: ""; position: absolute; top: calc(50% - 6px); left: 0;
+      width: 3px; height: 12px; border-radius: 999px;
+      background: var(--yellow); opacity: 0; pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
     .side-nav a[aria-current="location"]::before {
       border-color: var(--yellow);
-      background: #30291a; box-shadow: inset 0 0 0 1px rgba(240,195,61,.18);
+      background: #392e16;
+      box-shadow: inset 0 0 0 1px rgba(240,195,61,.22), inset 0 0 9px rgba(240,195,61,.12);
     }
-    .side-nav a:hover::before { border-color: var(--yellow-dim); }
+    .side-nav a[aria-current="location"]::after { opacity: 1; }
+    @media (hover: hover) and (pointer: fine) {
+      .side-nav a:not([aria-current="location"]):hover::before { border-color: var(--yellow-dim); }
+    }
     .side-nav a:focus-visible { outline-offset: -2px; }
     header.hero { gap: 1.25rem; }
     .hero-text { flex-basis: auto; }
@@ -1593,7 +1604,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .bg-video-container { display: none; }
-    .showreel-launch, .side-nav a::before { transition: none; }
+    .showreel-launch, .side-nav a::before, .side-nav a::after { transition: none; }
     .clients-track { flex: 1 1 auto; min-width: 0; max-width: 100%; }
     .clients-strip span { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
   }
@@ -3043,10 +3054,17 @@
       return { link: link, section: document.getElementById(link.hash.slice(1)) };
     }).filter(function (item) { return !!item.section; });
     var scheduled = false;
+    var currentLink = rail.querySelector('a[aria-current="location"]');
+    function setActive(link) {
+      if (currentLink === link) return;
+      if (currentLink) currentLink.removeAttribute('aria-current');
+      link.setAttribute('aria-current', 'location');
+      currentLink = link;
+    }
     function updateRail() {
       scheduled = false;
       if (!sections.length) return;
-      var threshold = Math.max(nav ? nav.getBoundingClientRect().bottom + 24 : 76, window.innerHeight * 0.28);
+      var threshold = Math.max(nav ? nav.getBoundingClientRect().bottom + 24 : 76, Math.min(160, window.innerHeight * 0.28));
       var active = null;
       var closest = -Infinity;
       sections.forEach(function (item) {
@@ -3057,10 +3075,7 @@
         active = sections.find(function (item) { return item.section.id === 'contacts'; }) || active;
       }
       if (!active) active = sections[0];
-      links.forEach(function (link) {
-        if (link === active.link) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
+      setActive(active.link);
     }
     function onScroll() {
       if (!scheduled) { scheduled = true; requestAnimationFrame(updateRail); }
@@ -3068,6 +3083,8 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     window.addEventListener('hashchange', onScroll);
+    window.addEventListener('pageshow', onScroll);
+    window.addEventListener('load', onScroll, { once: true });
     updateRail();
   })();
 
