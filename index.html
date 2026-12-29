@@ -1523,6 +1523,41 @@
   .showreel-hint, .showreel-external { font-size: 0.8rem; color: var(--text-dim); }
   .showreel-external { display: inline-block; text-underline-offset: 3px; }
   .showreel-external:hover { color: var(--yellow); }
+  /* Show the original show's poster, then create a native player only after intent. */
+  .showreel-launch { isolation: isolate; }
+  .showreel-poster {
+    position: absolute; inset: 0; z-index: -2;
+    width: 100%; height: 100%; object-fit: cover;
+    pointer-events: none;
+  }
+  .showreel-launch::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgb(13 13 14 / .3), rgb(13 13 14 / .72) 45%, rgb(13 13 14 / .8));
+    pointer-events: none;
+  }
+  .showreel-launch .showreel-hint { color: #f0f0ed; }
+  .showreel-play { background: rgb(23 23 22 / .86); }
+  .showreel-launch:hover .showreel-play { background: var(--yellow); color: #171716; }
+  .showreel-video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; object-fit: contain; background: #080808;
+  }
+  .showreel-video:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px; }
+  .showreel-launch[hidden], .showreel-close[hidden] { display: none !important; }
+  .showreel-actions {
+    display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center;
+  }
+  .showreel-actions .showreel-external { display: inline-flex; align-items: center; min-height: 44px; }
+  .showreel-close {
+    flex: none; min-height: 44px; padding: 0.35rem 0.85rem; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 6px; color: var(--yellow);
+    background: var(--bg-alt); font: inherit; font-size: .85rem;
+  }
+  .showreel-close:hover { border-color: var(--yellow); }
+  .showreel-close:focus-visible, .showreel-external:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  .showreel-status { color: var(--text-dim); font-size: .85rem; }
+  .showreel-status:empty { display: none; }
+
   .fresh-reviews { margin-bottom: 1.6rem; }
   .review-long { grid-column: 1 / -1; }
   .review-details summary { color: var(--yellow); cursor: pointer; font-size: 0.88rem; }
@@ -1741,13 +1776,18 @@
     <h2 class="section-title">Портфолио — примеры видеосъёмки</h2>
     <p class="video-embed-label">Общий шоурил</p>
     <div class="video-embed" id="showreelEmbed">
-      <a class="showreel-launch" id="showreelLaunch" href="https://drive.google.com/file/d/1zE12ShtvrZntWDSUOhZqTycSG-_GVAva/preview" target="_blank" rel="noopener noreferrer" aria-label="Воспроизвести общий шоурил">
+      <a class="showreel-launch" id="showreelLaunch" href="showreel.mp4" data-mobile-src="showreel-mobile.mp4" target="_blank" rel="noopener noreferrer" aria-label="Воспроизвести общий шоурил на сайте">
+        <img class="showreel-poster" src="showreel-poster.jpg" width="1280" height="720" alt="" loading="lazy" decoding="async" aria-hidden="true">
         <span class="showreel-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z"/></svg></span>
         <span class="showreel-title">Никита Кондратьев · Шоурил</span>
-        <span class="showreel-hint">Смотреть видео</span>
+        <span class="showreel-hint">Смотреть видео на сайте</span>
       </a>
     </div>
-    <a class="showreel-external" href="https://drive.google.com/file/d/1zE12ShtvrZntWDSUOhZqTycSG-_GVAva/preview" target="_blank" rel="noopener noreferrer">Открыть шоурил отдельно ↗</a>
+    <div class="showreel-actions">
+      <button class="showreel-close" id="showreelClose" type="button" hidden>Закрыть видео ×</button>
+      <a class="showreel-external" href="https://drive.google.com/file/d/1zE12ShtvrZntWDSUOhZqTycSG-_GVAva/preview" target="_blank" rel="noopener noreferrer">Открыть шоурил отдельно в Google Drive ↗</a>
+    </div>
+    <p class="showreel-status" id="showreelStatus" role="status" aria-live="polite"></p>
 
     <div class="portfolio-filters" id="portfolioFilters" role="tablist" aria-label="Фильтр портфолио по категориям">
       <button class="filter-chip is-active" type="button" data-filter="all">Все</button>
@@ -3112,18 +3152,73 @@
     'use strict';
     var launch = document.getElementById('showreelLaunch');
     var embed = document.getElementById('showreelEmbed');
-    if (!launch || !embed) return;
+    var closeButton = document.getElementById('showreelClose');
+    var status = document.getElementById('showreelStatus');
+    if (!launch || !embed || !closeButton || !status) return;
+    var player = null;
+
+    function closePlayer(restoreFocus) {
+      if (!player) return;
+      var previous = player;
+      player = null;
+      previous.pause();
+      previous.removeAttribute('src');
+      previous.load();
+      previous.remove();
+      launch.hidden = false;
+      launch.removeAttribute('aria-controls');
+      launch.removeAttribute('aria-expanded');
+      closeButton.hidden = true;
+      status.textContent = '';
+      if (restoreFocus) launch.focus({preventScroll: true});
+    }
     launch.addEventListener('click', function (event) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      var player = document.createElement('iframe');
-      player.title = 'Никита Кондратьев — общий шоурил';
-      player.src = launch.href;
-      player.setAttribute('allow', 'autoplay; fullscreen');
-      player.setAttribute('allowfullscreen', '');
-      embed.replaceChildren(player);
-      player.focus();
+      if (player) return;
+      var video = document.createElement('video');
+      video.id = 'showreelPlayer';
+      video.className = 'showreel-video';
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute('playsinline', '');
+      video.preload = 'none';
+      video.poster = launch.querySelector('.showreel-poster').src;
+      video.setAttribute('aria-label', 'Никита Кондратьев — общий шоурил');
+      video.tabIndex = 0;
+      player = video;
+      launch.hidden = true;
+      launch.setAttribute('aria-controls', video.id);
+      launch.setAttribute('aria-expanded', 'true');
+      closeButton.hidden = false;
+      status.textContent = 'Загружаем видео…';
+      embed.appendChild(video);
+      video.addEventListener('loadeddata', function () {
+        if (player === video) status.textContent = '';
+      });
+      video.addEventListener('playing', function () {
+        if (player === video) status.textContent = '';
+      });
+      video.addEventListener('error', function () {
+        if (player === video) status.textContent = 'Не удалось загрузить видео. Можно открыть исходный шоурил в Google Drive по ссылке выше.';
+      });
+      // Serve a smaller HD rendition to phones without changing the desktop source.
+      video.src = window.matchMedia('(max-width: 640px)').matches ? new URL(launch.dataset.mobileSrc, document.baseURI).href : launch.href;
+      video.focus({preventScroll: true});
+      // Request playback synchronously inside the user gesture, with the original sound.
+      var started = video.play();
+      if (started) started.catch(function () {
+        if (player === video && !video.error) status.textContent = 'Нажмите ▶ на видео, чтобы начать просмотр.';
+      });
     });
+    closeButton.addEventListener('click', function () { closePlayer(true); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && player && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        event.preventDefault();
+        closePlayer(true);
+      }
+    });
+    window.addEventListener('pagehide', function () { closePlayer(false); });
   })();
 </script>
 
